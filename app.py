@@ -70,13 +70,13 @@ st.markdown("""
 st.markdown('<div class="header">🔬 SMILES2DTA (Demo):Binding Affinity Prediction</div>', unsafe_allow_html=True)
 
 # Info Section
-st.info("Predict drug-target binding affinity based on SMILES strings and target protein sequences.")
+st.info("Predict drug-target binding affinity based on SMILES strings and target protein sequences. The model predicts pKd/pIC50 values (negative log10 of Molar affinity).")
 
 # Mode Selection
 st.subheader("Prediction Mode")
 mode = st.radio("Select Mode", ("Single Prediction", "Batch Prediction (from File)"))
 
-# Helper function for prediction
+# Helper functions
 def predict_batch(smiles_list, protein_sequence):
     # Preprocess inputs
     drug_seqs = tokenizer_smi.texts_to_sequences(smiles_list)
@@ -92,6 +92,20 @@ def predict_batch(smiles_list, protein_sequence):
     predictions = model.predict([drug_padded, protein_padded])
     return predictions.flatten()
 
+def convert_affinity(p_value):
+    """Converts pKd/pIC50 to nanomolar (nM) and micromolar (uM)"""
+    molar = 10 ** (-p_value)
+    nm = molar * 1e9
+    um = molar * 1e6
+    return nm, um
+
+def format_affinity(p_value):
+    nm, um = convert_affinity(p_value)
+    if nm < 1000:
+        return f"{nm:.2f} nM"
+    else:
+        return f"{um:.2f} µM"
+
 if mode == "Single Prediction":
     # Input fields
     st.subheader("Input Data")
@@ -105,7 +119,10 @@ if mode == "Single Prediction":
         else:
             # Reusing the batch function for single prediction
             predicted_affinity = predict_batch([drug_smiles], protein_sequence)[0]
-            st.success(f"Predicted Binding Affinity: {predicted_affinity:.4f}")
+            converted_val = format_affinity(predicted_affinity)
+
+            st.success(f"Predicted Binding Affinity (pKd/pIC50): {predicted_affinity:.4f}")
+            st.info(f"Converted Affinity: **{converted_val}** (Molar concentration: {10**(-predicted_affinity):.2e} M)")
 
 else: # Batch Prediction
     st.subheader("Batch Input Data")
@@ -143,8 +160,13 @@ else: # Batch Prediction
                         # Create results DataFrame
                         results_df = pd.DataFrame({
                             'SMILES': smiles_list,
-                            'Predicted Affinity': predictions
+                            'Predicted pKd/pIC50': predictions
                         })
+
+                        # Add converted columns
+                        results_df['Affinity (nM)'] = results_df['Predicted pKd/pIC50'].apply(lambda x: convert_affinity(x)[0])
+                        results_df['Affinity (uM)'] = results_df['Predicted pKd/pIC50'].apply(lambda x: convert_affinity(x)[1])
+                        results_df['Formatted Affinity'] = results_df['Predicted pKd/pIC50'].apply(format_affinity)
 
                         st.subheader("Results")
                         st.dataframe(results_df)
