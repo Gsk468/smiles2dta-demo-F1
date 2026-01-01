@@ -137,7 +137,7 @@ else: # Batch Prediction
             if uploaded_file.name.endswith('.csv'):
                 df = pd.read_csv(uploaded_file)
                 # Try to find a column with 'smile' or 'drug' in the name, otherwise take the first column
-                possible_cols = [col for col in df.columns if 'smile' in col.lower()]
+                possible_cols = [col for col in df.columns if 'smile' in col.lower() or 'drug' in col.lower()]
                 if possible_cols:
                     target_col = possible_cols[0]
                 else:
