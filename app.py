@@ -135,7 +135,17 @@ else: # Batch Prediction
 
         try:
             if uploaded_file.name.endswith('.csv'):
-                df = pd.read_csv(uploaded_file)
+                # Handle CSV with standard pandas read, which generally handles many encodings or defaults to utf-8.
+                # If needed, can try-except specific encoding errors, but pd.read_csv is reasonably robust.
+                # Adding encoding_errors='replace' could be safer but might corrupt data.
+                # Let's try to read it; usually errors here are rarer than simple decode.
+                try:
+                    df = pd.read_csv(uploaded_file)
+                except UnicodeDecodeError:
+                    # Fallback for CSV if default utf-8 fails
+                    uploaded_file.seek(0)
+                    df = pd.read_csv(uploaded_file, encoding='latin-1')
+
                 # Try to find a column with 'smile' or 'drug' in the name, otherwise take the first column
                 possible_cols = [col for col in df.columns if 'smile' in col.lower() or 'drug' in col.lower()]
                 if possible_cols:
@@ -147,7 +157,15 @@ else: # Batch Prediction
                 smiles_list = df[target_col].astype(str).tolist()
 
             elif uploaded_file.name.endswith('.txt'):
-                stringio = io.StringIO(uploaded_file.getvalue().decode("utf-8"))
+                # Robust text reading
+                content_bytes = uploaded_file.getvalue()
+                try:
+                    content_str = content_bytes.decode("utf-8")
+                except UnicodeDecodeError:
+                    # Fallback to latin-1 which maps all bytes 0-255
+                    content_str = content_bytes.decode("latin-1")
+
+                stringio = io.StringIO(content_str)
                 smiles_list = [line.strip() for line in stringio.readlines() if line.strip()]
 
             if st.button("Predict for All"):
